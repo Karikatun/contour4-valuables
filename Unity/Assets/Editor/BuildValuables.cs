@@ -17,12 +17,60 @@ public static class BuildValuables
     [Serializable] public class Report { public string unity; public bool success; public Item[] items; }
     [Serializable] public class Item { public string key; public Vector3 size; public int triangles,renderers,colliders; public bool glass; public float normalOrientationScore,settledBottom,settledSpeed,mass; public bool settled,contactFit; public string[] clearProbes; public string materialShader; public string[] packedTextures; public float packedPositionError,packedNormalError; }
     static readonly Vector3[] Sizes={new Vector3(.24f,.08f,.16f),new Vector3(.12f,.30f,.12f),new Vector3(.22f,1.65f,.22f),new Vector3(.33f,.30f,.30f),new Vector3(.46f,.34f,.32f),new Vector3(1.18f,.76f,.55f),new Vector3(1.35f,.95f,.52f),new Vector3(.52f,.43f,.22f),new Vector3(1.7059345f,.9693324f,1.55f)};
-    static readonly float[] Masses={.8f,.7f,2.4f,9f,3.2f,8f,14f,2.1f,36f};
+    static readonly float[] Masses={0.5f,0.45f,1.2f,1.4f,0.9f,1.5f,2.1f,0.85f,2.65f};
     static readonly string[] OriginalKeys={"experiment-cassette","control-sample","sensor-rod","calibration-weight","portable-gravimeter","gimbal-gyroscope","gravity-lens","mobius-strip","field-core"};
     static Vector3 Size(Document doc){int i=Array.IndexOf(OriginalKeys,doc.key);return i>=0?Sizes[i]:V(doc.size);}
-    static readonly Dictionary<string,float> AddedMasses=new Dictionary<string,float>{{"anomaly-cryostat",22},{"corner-cube",.25f},{"free-fall-photogate",.65f},{"pirani-gauge-head",.4f},{"bullseye-level",.18f},{"atwood-machine",4.5f},{"kater-pendulum",5.5f},{"vertical-seismometer",3.2f},{"hydrostatic-balance",3.8f},{"vacuum-drop-column",18},{"cavendish-balance",12}};
+    static readonly Dictionary<string,float> AddedMasses=new Dictionary<string,float>{{"anomaly-cryostat",2.4f},{"corner-cube",0.23f},{"free-fall-photogate",0.45f},{"pirani-gauge-head",0.3f},{"bullseye-level",0.15f},{"atwood-machine",1.1f},{"kater-pendulum",1.25f},{"vertical-seismometer",0.9f},{"hydrostatic-balance",1f},{"vacuum-drop-column",2.25f},{"cavendish-balance",1.95f}};
     static float Mass(Document doc){int i=Array.IndexOf(OriginalKeys,doc.key);return i>=0?Masses[i]:AddedMasses[doc.key];}
     static string Root=>Path.GetFullPath(Path.Combine(Application.dataPath,"../.."));
+    const string GyroscopeKey = "gimbal-gyroscope";
+    const string GyroscopeSource = "Assets/Source/06-gimbal-gyroscope/mesh.json";
+    const string GyroscopeMesh = "Assets/Generated/gimbal-gyroscope/Opaque.asset";
+
+    public static void RebuildGyroscopeVisual()
+    {
+        try
+        {
+            UpdateGyroscopeVisual(JsonUtility.FromJson<Document>(File.ReadAllText(GyroscopeSource)));
+            AssetDatabase.SaveAssets();
+            var paths = Directory.GetDirectories("Assets/Source")
+                .Select(folder => JsonUtility.FromJson<Document>(File.ReadAllText(folder + "/mesh.json")).key)
+                .Select(key => "Assets/Generated/" + key + "/" + key + ".prefab").ToArray();
+            BuildBundle(paths);
+            Debug.Log("CONTOUR4_GYROSCOPE_BUNDLE_OK");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+    }
+
+    static void UpdateGyroscopeVisual(Document doc)
+    {
+        var part = MergedParts(doc).Single();
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(GyroscopeMesh);
+        if (!mesh || part.glass || mesh.vertexCount * 3 != part.vertices.Length ||
+            !mesh.triangles.SequenceEqual(part.indices))
+            throw new Exception("Gyroscope visual mesh identity or topology changed");
+
+        var vertices = Enumerable.Range(0, mesh.vertexCount)
+            .Select(i => new Vector3(part.vertices[i * 3], part.vertices[i * 3 + 1], part.vertices[i * 3 + 2])).ToArray();
+        var normals = Enumerable.Range(0, mesh.vertexCount)
+            .Select(i => new Vector3(part.normals[i * 3], part.normals[i * 3 + 1], part.normals[i * 3 + 2])).ToArray();
+        var uv = mesh.uv;
+        for (int i = 0; i < uv.Length; i++)
+            if (Vector2.Distance(uv[i], new Vector2(part.uv[i * 2], part.uv[i * 2 + 1])) > .000001f)
+                throw new Exception("Gyroscope baked UVs changed");
+
+        if (mesh.vertices.SequenceEqual(vertices) && mesh.normals.SequenceEqual(normals))
+            return;
+        mesh.vertices = vertices;
+        mesh.normals = normals;
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        if (Vector3.Distance(mesh.bounds.size, Size(doc)) > .0001f || Mathf.Abs(mesh.bounds.min.y) > .0001f)
+            throw new Exception("Gyroscope dimensions or bottom pivot changed");
+        EditorUtility.SetDirty(mesh);
+    }
+
     public static void AuditPacked(){
         try{
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
@@ -71,6 +119,7 @@ public static class BuildValuables
                 var doc=JsonUtility.FromJson<Document>(File.ReadAllText(folder+"/mesh.json"));
                 // Preserve validated 0.1.0 prefab, mesh, material and texture identities.
                 if(OriginalKeys.Contains(doc.key)){
+                    if (doc.key == GyroscopeKey) UpdateGyroscopeVisual(doc);
                     string oldPath="Assets/Generated/"+doc.key+"/"+doc.key+".prefab";
                     var original=AssetDatabase.LoadAssetAtPath<GameObject>(oldPath);if(!original)throw new Exception("Missing preserved prefab "+doc.key);
                     var clone=UnityEngine.Object.Instantiate(original);var meshes=clone.GetComponentsInChildren<MeshFilter>();var b=meshes[0].sharedMesh.bounds;foreach(var m in meshes)b.Encapsulate(m.sharedMesh.bounds);
@@ -127,14 +176,33 @@ public static class BuildValuables
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             for(int i=0;i<paths.Count;i++){var o=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(paths[i]));o.transform.position=new Vector3(i*.7f,0,0);}
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(),"Assets/Generated/ValuablesReview.unity");
-            AssetDatabase.SaveAssets();Directory.CreateDirectory(Root+"/dist/bundles");
-            var built=BuildPipeline.BuildAssetBundles(Root+"/dist/bundles",new[]{new AssetBundleBuild{assetBundleName="contour4-valuables.bundle",assetNames=paths.ToArray()}},BuildAssetBundleOptions.ChunkBasedCompression|BuildAssetBundleOptions.StrictMode|BuildAssetBundleOptions.ForceRebuildAssetBundle,BuildTarget.StandaloneWindows64);
-            if(!built)throw new Exception("Native bundle build did not return a manifest");
-            var loaded=AssetBundle.LoadFromFile(Root+"/dist/bundles/contour4-valuables.bundle");if(!loaded)throw new Exception("Built bundle could not be reloaded");
-            try{foreach(var path in paths){var prefab=loaded.LoadAsset<GameObject>(path);if(!prefab||prefab.GetComponentsInChildren<MeshRenderer>().Length<1)throw new Exception("Bundle roundtrip prefab missing "+path);}}finally{loaded.Unload(false);}
+            AssetDatabase.SaveAssets();
+            BuildBundle(paths.ToArray());
             File.WriteAllText(Root+"/evidence/unity-report.json",JsonUtility.ToJson(new Report{unity=Application.unityVersion,success=true,items=items.ToArray()},true));
             Debug.Log("CONTOUR4_VALUABLES_BUILD_OK");EditorApplication.Exit(0);
         }catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
+    }
+    static void BuildBundle(string[] paths)
+    {
+        if (paths.Length != 20) throw new Exception("Expected twenty valuables");
+        Directory.CreateDirectory(Root + "/dist/bundles");
+        var built = BuildPipeline.BuildAssetBundles(Root + "/dist/bundles",
+            new[] { new AssetBundleBuild { assetBundleName = "contour4-valuables.bundle", assetNames = paths } },
+            BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode |
+            BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneWindows64);
+        if (!built) throw new Exception("Native bundle build did not return a manifest");
+        var loaded = AssetBundle.LoadFromFile(Root + "/dist/bundles/contour4-valuables.bundle");
+        if (!loaded) throw new Exception("Built bundle could not be reloaded");
+        try
+        {
+            foreach (var path in paths)
+            {
+                var prefab = loaded.LoadAsset<GameObject>(path);
+                if (!prefab || prefab.GetComponentsInChildren<MeshRenderer>().Length < 1)
+                    throw new Exception("Bundle roundtrip prefab missing " + path);
+            }
+        }
+        finally { loaded.Unload(false); }
     }
     static Texture2D Texture(string path,bool srgb,bool normal,int size){var importer=(TextureImporter)AssetImporter.GetAtPath(path);importer.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;importer.sRGBTexture=srgb;importer.maxTextureSize=size;importer.textureCompression=TextureImporterCompression.Uncompressed;importer.mipmapEnabled=true;importer.alphaSource=TextureImporterAlphaSource.FromInput;importer.alphaIsTransparency=false;importer.wrapMode=TextureWrapMode.Clamp;importer.flipGreenChannel=false;importer.SaveAndReimport();return AssetDatabase.LoadAssetAtPath<Texture2D>(path);}
     static Vector3 V(float[] a)=>new Vector3(a[0],a[1],a[2]);

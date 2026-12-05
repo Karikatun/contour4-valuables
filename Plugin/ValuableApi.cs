@@ -33,7 +33,7 @@ public static class ValuableApi
     }
 }
 
-[BepInPlugin(Id,"Contour4 Valuables","0.2.4")]
+[BepInPlugin(Id,"Contour4 Valuables","0.2.7")]
 [BepInDependency("REPOLib",BepInDependency.DependencyFlags.HardDependency)]
 public sealed class Contour4ValuablesPlugin:BaseUnityPlugin
 {
@@ -43,6 +43,7 @@ public sealed class Contour4ValuablesPlugin:BaseUnityPlugin
     static readonly AccessTools.FieldRef<ValuableObject,int> Override=AccessTools.FieldRefAccess<ValuableObject,int>("dollarValueOverride");
     static readonly AccessTools.FieldRef<ValuableObject,bool> ValueReady=AccessTools.FieldRefAccess<ValuableObject,bool>("dollarValueSet");
     static readonly AccessTools.FieldRef<ValuableObject,float> Current=AccessTools.FieldRefAccess<ValuableObject,float>("dollarValueCurrent"), Original=AccessTools.FieldRefAccess<ValuableObject,float>("dollarValueOriginal");
+    static readonly AccessTools.FieldRef<PhysGrabObject,float> OriginalMass=AccessTools.FieldRefAccess<PhysGrabObject,float>("massOriginal");
     internal static void SetSpawnPrice(ValuableObject value)
     {
         // Native random preset prices round to $100, which can put a $650 endpoint at $600.
@@ -51,28 +52,27 @@ public sealed class Contour4ValuablesPlugin:BaseUnityPlugin
         Override(value)=UnityEngine.Random.Range(Mathf.CeilToInt(value.valuePreset.valueMin),Mathf.FloorToInt(value.valuePreset.valueMax)+1);
     }
     static readonly Spec[] Specs={
-        new("experiment-cassette","01-experiment-cassette",new(.24f,.08f,.16f),.8f,350,650,ValuableVolume.Type.Tiny,25,90),
-        new("control-sample","02-control-sample",new(.24f,.60f,.24f),.7f,1200,2200,ValuableVolume.Type.Medium,90,20),
-        new("sensor-rod","03-sensor-rod",new(.22f,1.65f,.22f),2.4f,1000,1800,ValuableVolume.Type.Tall,50,65),
-        new("calibration-weight","04-calibration-weight",new(.33f,.30f,.30f),9,650,1100,ValuableVolume.Type.Small,25,90),
-        new("portable-gravimeter","05-portable-gravimeter",new(.46f,.34f,.32f),3.2f,950,1600,ValuableVolume.Type.Small,50,65),
-        new("gimbal-gyroscope","06-gimbal-gyroscope",new(1.18f,.76f,.55f),8,2300,3800,ValuableVolume.Type.Medium,50,65),
-        new("gravity-lens","07-gravity-lens",new(1.35f,.95f,.52f),14,4200,6400,ValuableVolume.Type.Medium,70,40),
-        new("mobius-strip","08-mobius-strip",new(.52f,.43f,.22f),2.1f,1800,3000,ValuableVolume.Type.Small,50,65),
-        // Uniform catalog-envelope fit; Wide metadata is not enrollment in vanilla pools.
-        // Actual depth exceeds native Wide. Explicit map placement must validate exact bounds.
-        new("field-core","11-field-core",new(1.7059345f,.9693324f,1.55f),36,48000,65000,ValuableVolume.Type.Wide,25,90),
-        new("anomaly-cryostat","10-anomaly-cryostat",new(1.1840001344680786f,2.515500068664551f,0.9940000176429749f),22f,38000,52000,ValuableVolume.Type.Tall,70,40),
-        new("corner-cube","22-corner-cube",new(0.07999999821186066f,0.04364384710788727f,0.07967061549425125f),0.25f,450,800,ValuableVolume.Type.Tiny,70,40),
-        new("free-fall-photogate","23-free-fall-photogate",new(0.13226598501205444f,0.07447570562362671f,0.14000000059604645f),0.65f,700,1200,ValuableVolume.Type.Tiny,50,65),
-        new("pirani-gauge-head","24-pirani-gauge-head",new(0.12000000476837158f,0.055563487112522125f,0.05489036440849304f),0.4f,500,900,ValuableVolume.Type.Tiny,50,65),
-        new("bullseye-level","25-bullseye-level",new(0.08999999612569809f,0.017712516710162163f,0.08990725874900818f),0.18f,350,650,ValuableVolume.Type.Tiny,70,40),
-        new("atwood-machine","26-atwood-machine",new(0.5211686491966248f,0.800000011920929f,0.46212199330329895f),4.5f,1800,3000,ValuableVolume.Type.Medium,50,65),
-        new("kater-pendulum","27-kater-pendulum",new(0.5375704765319824f,0.949999988079071f,0.5390312671661377f),5.5f,2200,3600,ValuableVolume.Type.Medium,50,65),
-        new("vertical-seismometer","28-vertical-seismometer",new(0.5f,0.2788018584251404f,0.37608808279037476f),3.2f,1500,2600,ValuableVolume.Type.Small,70,40),
-        new("hydrostatic-balance","29-hydrostatic-balance",new(0.550000011920929f,0.4883887767791748f,0.282736599445343f),3.8f,1700,2900,ValuableVolume.Type.Small,70,40),
-        new("vacuum-drop-column","30-vacuum-drop-column",new(1.2597485780715942f,1.75f,1.1358388662338257f),18f,16000,24000,ValuableVolume.Type.Tall,70,40),
-        new("cavendish-balance","31-cavendish-balance",new(1.7999999523162842f,1.0844149589538574f,0.8228921890258789f),12f,12000,19000,ValuableVolume.Type.Wide,70,40)
+        new("experiment-cassette","01-experiment-cassette",new(.24f,.08f,.16f),0.5f,350,650,ValuableVolume.Type.Tiny,25,90),
+        new("control-sample","02-control-sample",new(.24f,.60f,.24f),0.45f,1200,2200,ValuableVolume.Type.Medium,90,20),
+        new("sensor-rod","03-sensor-rod",new(.22f,1.65f,.22f),1.2f,1000,1800,ValuableVolume.Type.Tall,50,65),
+        new("calibration-weight","04-calibration-weight",new(.33f,.30f,.30f),1.4f,650,1100,ValuableVolume.Type.Small,25,90),
+        new("portable-gravimeter","05-portable-gravimeter",new(.46f,.34f,.32f),0.9f,950,1600,ValuableVolume.Type.Small,50,65),
+        new("gimbal-gyroscope","06-gimbal-gyroscope",new(1.18f,.76f,.55f),1.5f,2300,3800,ValuableVolume.Type.Medium,50,65),
+        new("gravity-lens","07-gravity-lens",new(1.35f,.95f,.52f),2.1f,4200,6400,ValuableVolume.Type.Medium,70,40),
+        new("mobius-strip","08-mobius-strip",new(.52f,.43f,.22f),0.85f,1800,3000,ValuableVolume.Type.Small,50,65),
+        // Wide describes the authored map placement. Random placements require extra clearance.
+        new("field-core","11-field-core",new(1.7059345f,.9693324f,1.55f),2.65f,48000,65000,ValuableVolume.Type.Wide,25,90),
+        new("anomaly-cryostat","10-anomaly-cryostat",new(1.1840001344680786f,2.515500068664551f,0.9940000176429749f),2.4f,38000,52000,ValuableVolume.Type.Tall,70,40),
+        new("corner-cube","22-corner-cube",new(0.07999999821186066f,0.04364384710788727f,0.07967061549425125f),0.23f,450,800,ValuableVolume.Type.Tiny,70,40),
+        new("free-fall-photogate","23-free-fall-photogate",new(0.13226598501205444f,0.07447570562362671f,0.14000000059604645f),0.45f,700,1200,ValuableVolume.Type.Tiny,50,65),
+        new("pirani-gauge-head","24-pirani-gauge-head",new(0.12000000476837158f,0.055563487112522125f,0.05489036440849304f),0.3f,500,900,ValuableVolume.Type.Tiny,50,65),
+        new("bullseye-level","25-bullseye-level",new(0.08999999612569809f,0.017712516710162163f,0.08990725874900818f),0.15f,350,650,ValuableVolume.Type.Tiny,70,40),
+        new("atwood-machine","26-atwood-machine",new(0.5211686491966248f,0.800000011920929f,0.46212199330329895f),1.1f,1800,3000,ValuableVolume.Type.Medium,50,65),
+        new("kater-pendulum","27-kater-pendulum",new(0.5375704765319824f,0.949999988079071f,0.5390312671661377f),1.25f,2200,3600,ValuableVolume.Type.Medium,50,65),
+        new("vertical-seismometer","28-vertical-seismometer",new(0.5f,0.2788018584251404f,0.37608808279037476f),0.9f,1500,2600,ValuableVolume.Type.Small,70,40),
+        new("hydrostatic-balance","29-hydrostatic-balance",new(0.550000011920929f,0.4883887767791748f,0.282736599445343f),1f,1700,2900,ValuableVolume.Type.Small,70,40),
+        new("vacuum-drop-column","30-vacuum-drop-column",new(1.2597485780715942f,1.75f,1.1358388662338257f),2.25f,16000,24000,ValuableVolume.Type.Tall,70,40),
+        new("cavendish-balance","31-cavendish-balance",new(1.7999999523162842f,1.0844149589538574f,0.8228921890258789f),1.95f,12000,19000,ValuableVolume.Type.Wide,70,40)
     };
     void Awake()
     {
@@ -81,25 +81,25 @@ public sealed class Contour4ValuablesPlugin:BaseUnityPlugin
             var template=Resources.Load<GameObject>("valuables/03 medium/valuable manor trophy");
             if(!template||!template.GetComponent<ValuableObject>())throw new InvalidDataException("Native Trophy template unavailable.");
             staging=new GameObject("Contour4 valuable templates");staging.SetActive(false);DontDestroyOnLoad(staging);
-            string assets=Path.Combine(Path.GetDirectoryName(Info.Location)!,"assets");
             bundle=AssetBundle.LoadFromFile(Path.Combine(Path.GetDirectoryName(Info.Location)!,"contour4-valuables.bundle"));
             if(!bundle)throw new InvalidDataException("Contour4 native Unity asset bundle is unavailable.");
-            foreach(var spec in Specs)ValuableApi.Prefabs.Add(spec.Key,Create(template,spec,assets));
+            var loot = new StockLoot();
+            foreach(var spec in Specs)ValuableApi.Prefabs.Add(spec.Key,Create(template,spec,loot));
             foreach(var spec in Specs)
             {
-                // Register network pickup without enrolling it into any random vanilla loot pool.
-                // Valuables.RegisterValuable with an empty preset list silently enrolls Generic.
                 var reference=NetworkPrefabs.RegisterNetworkPrefab("Valuables/Contour4 "+spec.Key,ValuableApi.Prefabs[spec.Key]);
                 if(reference==null||!reference.IsValid())throw new InvalidOperationException("REPOLib registration failed: "+spec.Key);
                 ValuableApi.References.Add(spec.Key,reference);
+                loot.RegisterReference(spec.Key, reference);
                 Logger.LogInfo($"Contour4 registered {spec.Key}: {spec.Size.x:F3}x{spec.Size.y:F3}x{spec.Size.z:F3}m, mass={spec.Mass:F2}, value={spec.Min:F0}-{spec.Max:F0}, fragility={spec.Fragility:F2}, durability={spec.Durability:F0}, id={reference.ResourcePath}");
             }
+            loot.Install();
             ValuableApi.IsReady=true;
-            Logger.LogInfo("Contour4 valuables ready: twenty registered network prefabs; explicit map spawns only; no vanilla Generic entries.");
+            Logger.LogInfo($"Contour4 valuables ready: {Specs.Length} network prefabs eligible for regular raids. Contour-4 uses authored spawns.");
         }
         catch(Exception e){ValuableApi.IsReady=false;Logger.LogError("Contour4 valuables initialization failed: "+e);}
     }
-    GameObject Create(GameObject template,Spec spec,string assets)
+    GameObject Create(GameObject template,Spec spec,StockLoot loot)
     {
         var prefab=Instantiate(template,staging!.transform,false);prefab.name="Contour4 "+spec.Key;
         prefab.transform.localPosition=Vector3.zero;prefab.transform.localRotation=Quaternion.identity;prefab.transform.localScale=Vector3.one;
@@ -132,18 +132,26 @@ public sealed class Contour4ValuablesPlugin:BaseUnityPlugin
         var durability=ScriptableObject.CreateInstance<Durability>();durability.name=spec.Key+" prototype durability";durability.fragility=spec.Fragility;durability.durability=spec.Durability;value.durabilityPreset=durability;value.volumeType=spec.Volume;
         Vector3 center=bounds.center;if(spec.Key=="field-core")center.y=bounds.size.y*.325f;
         var rb=prefab.GetComponent<Rigidbody>();rb.mass=spec.Mass;rb.centerOfMass=center;
-        prefab.GetComponent<PhysGrabObject>().colliders.Clear();
+        var grab=prefab.GetComponent<PhysGrabObject>();
+        // Set the reset target before native Start also applies the PhysAttribute preset.
+        OriginalMass(grab)=spec.Mass;
+        grab.colliders.Clear();
         var area=prefab.GetComponent<RoomVolumeCheck>();area.CheckPosition=bounds.center;area.currentSize=bounds.size+Vector3.one*.004f;
         Anchor(prefab.transform,"Center of Mass",center);Anchor(prefab.transform,"ForceCenterPoint",center);
+        loot.Stage(spec.Key, value, bounds, content.GetComponentsInChildren<Collider>(true));
         // Template children stay inactive until cloned outside the inactive staging parent.
         prefab.SetActive(true);return prefab;
     }
     static Bounds MeshBoundsInRoot(MeshRenderer renderer,Transform root)
     {
         // Mesh.bounds is mesh-local; staged inactive Collider.bounds is not reliable.
-        // Transform all eight corners so scaling/rotations/offsets reach root-space checks.
         var local=renderer.GetComponent<MeshFilter>().sharedMesh.bounds;
-        var matrix=root.worldToLocalMatrix*renderer.transform.localToWorldMatrix;
+        return BoundsInRoot(local, renderer.transform, root);
+    }
+    internal static Bounds BoundsInRoot(Bounds local,Transform child,Transform root)
+    {
+        // Transform all eight corners so scaling/rotations/offsets reach root-space checks.
+        var matrix=root.worldToLocalMatrix*child.localToWorldMatrix;
         var result=new Bounds(matrix.MultiplyPoint3x4(local.min),Vector3.zero);
         for(int x=0;x<2;x++)for(int y=0;y<2;y++)for(int z=0;z<2;z++)
             result.Encapsulate(matrix.MultiplyPoint3x4(new Vector3(x==0?local.min.x:local.max.x,y==0?local.min.y:local.max.y,z==0?local.min.z:local.max.z)));

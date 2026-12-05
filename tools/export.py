@@ -4,9 +4,11 @@ from mathutils import Vector
 
 root=Path(__file__).resolve().parents[1]
 source=root.parent/'prototype/valuable-models/textured'
-batch2='--batch2' in sys.argv
+gyroscope_only='--gyroscope-only' in sys.argv
+batch2='--batch2' in sys.argv or gyroscope_only
 if batch2:source=root.parent/'prototype/valuable-models/batch-02/textured'
 names=['05-portable-gravimeter','06-gimbal-gyroscope','07-gravity-lens','08-mobius-strip'] if batch2 else ['01-experiment-cassette','02-control-sample','03-sensor-rod','04-calibration-weight']
+if gyroscope_only:names=['06-gimbal-gyroscope']
 reports=[]
 for name in names:
     folder=root/'Unity/Assets/Source'/name; folder.mkdir(parents=True,exist_ok=True)
@@ -39,11 +41,13 @@ for name in names:
     (folder/'mesh.json').write_text(json.dumps(doc,separators=(',',':')))
     for texture in ['color.png','normal.png','metal.png']:
         original=source/name/texture
+        if gyroscope_only and (folder/texture).is_file():continue
         if original.exists():shutil.copy2(original,folder/texture)
         elif not (folder/texture).is_file():raise FileNotFoundError('Missing preserved atlas '+str(folder/texture))
     bpy.ops.object.select_all(action='DESELECT')
     for ob in objects:ob.select_set(True)
     bpy.ops.export_scene.fbx(filepath=str(folder/(name+'.fbx')),use_selection=True,object_types={'MESH'},axis_forward='-Z',axis_up='Y',apply_unit_scale=True,bake_space_transform=True,use_mesh_modifiers=True,add_leaf_bones=False,path_mode='STRIP')
     reports.append({'key':name[3:],'source':str(src),'sha256':hashlib.sha256(src.read_bytes()).hexdigest(),'parts':len(parts),'triangles':sum(len(p['indices'])//3 for p in parts),'shapes':shapes})
-(root/'evidence'/('export-batch2.json' if batch2 else 'export.json')).write_text(json.dumps(reports,indent=2))
+if not gyroscope_only:
+    (root/'evidence'/('export-batch2.json' if batch2 else 'export.json')).write_text(json.dumps(reports,indent=2))
 print('EXPORTED',len(reports),flush=True)
